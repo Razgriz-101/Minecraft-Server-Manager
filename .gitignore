@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+node_modules_old_*/
+
+# Build outputs
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# Caches
+.npm-cache/
+.cargo-home/
+.cargo-target/
+.pw-browsers/
+.vite/
+.vitest/
+coverage/
+
+# Runtime data
+temp/
+logs/
+data/
+backups/
+work/
+server/*
+!server/.gitkeep
+
+# Local config
+config/*.local.json
+
+# OS/editor files
+.DS_Store
+*.swp
+*.swo
