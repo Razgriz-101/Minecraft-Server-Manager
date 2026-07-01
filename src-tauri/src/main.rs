@@ -1238,9 +1238,9 @@ fn build_backup_exclude_matcher(
         if pattern.is_empty() || pattern.starts_with('#') {
             continue;
         }
-        builder.add_line(None, pattern).map_err(|err| {
-            format!("Invalid backup exclude pattern {pattern:?}: {err}")
-        })?;
+        builder
+            .add_line(None, pattern)
+            .map_err(|err| format!("Invalid backup exclude pattern {pattern:?}: {err}"))?;
     }
     let gitignore = builder
         .build()
@@ -1256,6 +1256,16 @@ fn build_backup_exclude_matcher(
         gitignore,
         absolute_excluded_roots,
     })
+}
+
+fn removable_backup_path(path: &Path, backup_base: &Path) -> bool {
+    let Ok(base) = std::fs::canonicalize(backup_base) else {
+        return false;
+    };
+    let Ok(target) = std::fs::canonicalize(path) else {
+        return false;
+    };
+    target != base && target.starts_with(base) && target.is_dir()
 }
 
 fn copy_dir_recursive_sync(
@@ -1819,6 +1829,12 @@ async fn send_slack_webhook(
     text: String,
     kind: &str,
 ) -> Result<(), String> {
+    if !is_valid_slack_webhook_url(webhook_url) {
+        return Err(
+            "Slack webhook URL must start with https://hooks.slack.com/services/".to_string(),
+        );
+    }
+
     let client = Client::new();
     let body = json!({
         "attachments": [
@@ -1843,6 +1859,15 @@ async fn send_slack_webhook(
         emit_notification_event(app, kind, false, error_message.clone()).await;
         Err(error_message)
     }
+}
+
+fn is_valid_slack_webhook_url(webhook_url: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(webhook_url.trim()) else {
+        return false;
+    };
+    url.scheme() == "https"
+        && url.host_str() == Some("hooks.slack.com")
+        && url.path().starts_with("/services/")
 }
 
 async fn emit_fatal_event(app: &AppHandle, message: &str) {
@@ -2340,7 +2365,10 @@ async fn run_backup_internal(app: &AppHandle, reason: &str) -> Result<BackupReco
         for old in removed {
             if old.success && !old.path.trim().is_empty() {
                 let path = PathBuf::from(old.path);
-                let _ = tokio::task::spawn_blocking(move || std::fs::remove_dir_all(path)).await;
+                if removable_backup_path(&path, &backup_base) {
+                    let _ =
+                        tokio::task::spawn_blocking(move || std::fs::remove_dir_all(path)).await;
+                }
             }
         }
     }
@@ -3642,4 +3670,49 @@ fn main() {
             emit_app_exit_requested(app_handle);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn unique_temp_dir(name: &str) -> PathBuf {
+        let suffix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system time should be after unix epoch")
+            .as_nanos();
+        std::env::temp_dir().join(format!("msm-{name}-{suffix}"))
+    }
+
+    #[test]
+    fn slack_webhook_url_accepts_only_slack_https_services_url() {
+        assert!(is_valid_slack_webhook_url(
+            "https://hooks.slack.com/services/T000/B000/XXX"
+        ));
+        assert!(!is_valid_slack_webhook_url(
+            "http://hooks.slack.com/services/T000/B000/XXX"
+        ));
+        assert!(!is_valid_slack_webhook_url(
+            "https://example.com/services/T000/B000/XXX"
+        ));
+        assert!(!is_valid_slack_webhook_url("not a url"));
+    }
+
+    #[test]
+    fn removable_backup_path_allows_only_child_directory() {
+        let root = unique_temp_dir("backup-path");
+        let backup_base = root.join("backups");
+        let backup_child = backup_base.join("20260701-manual");
+        let outside = root.join("outside");
+
+        std::fs::create_dir_all(&backup_child).expect("create backup child");
+        std::fs::create_dir_all(&outside).expect("create outside directory");
+
+        assert!(removable_backup_path(&backup_child, &backup_base));
+        assert!(!removable_backup_path(&backup_base, &backup_base));
+        assert!(!removable_backup_path(&outside, &backup_base));
+
+        std::fs::remove_dir_all(root).expect("cleanup temp directory");
+    }
 }
