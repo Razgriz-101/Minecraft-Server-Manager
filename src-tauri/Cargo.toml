@@ -3,7 +3,7 @@ name = "Minecraft-Server-Manager"
 version = "1.0.0"
 description = "Minecraft Server Manager"
 edition = "2021"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 repository = "https://github.com/Razgriz-101/Minecraft-Server-Manager"
 
 [build-dependencies]
