@@ -1,0 +1,50 @@
+{
+  "serverName": "Minecraft Server",
+  "javaPath": "/usr/bin/java",
+  "serverJarPath": "./server/server.jar",
+  "workingDirectory": "./server",
+  "jvmArgs": [
+    "-Xms2G",
+    "-Xmx6G"
+  ],
+  "serverArgs": [
+    "nogui"
+  ],
+  "autoSave": {
+    "enabled": true,
+    "intervalMinutes": 10
+  },
+  "backup": {
+    "enabled": true,
+    "directory": "./backups",
+    "intervalMinutes": 60,
+    "maxGenerations": 72,
+    "runSaveBeforeBackup": true,
+    "excludePatterns": []
+  },
+  "shutdownNotice": {
+    "enabled": true,
+    "steps": [
+      {
+        "beforeSeconds": 300,
+        "message": "サーバーは5分後に停止します。"
+      },
+      {
+        "beforeSeconds": 60,
+        "message": "サーバーは1分後に停止します。"
+      },
+      {
+        "beforeSeconds": 10,
+        "message": "サーバーは10秒後に停止します。"
+      }
+    ]
+  },
+  "slack": {
+    "enabled": false,
+    "webhookUrl": "",
+    "notifyJoinLeave": true,
+    "notifyFatalError": true,
+    "joinLeaveColor": "#36a64f",
+    "fatalErrorColor": "#ff0000"
+  }
+}
