@@ -28,6 +28,9 @@ server/*
 # Local config
 config/*.local.json
 
+# Local AI-team artifacts
+.ai-team/
+
 # OS/editor files
 .DS_Store
 *.swp
